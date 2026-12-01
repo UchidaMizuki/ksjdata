@@ -2,6 +2,7 @@
 
 ## ksjdata 0.0.0.9000
 
+- Updated the maintainer email address to <dev@uchidamizuki.com>.
 - Initial version: `ksj_available` lists the supported files of National
   Land Numerical Information with the pages of their datasets,
   `ksj_attributes` gives the Japanese names of the attribute table,
