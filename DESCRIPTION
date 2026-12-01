@@ -2,7 +2,7 @@ Package: ksjdata
 Title: National Land Numerical Information of Japan
 Version: 0.0.0.9000
 Authors@R:
-    person("Mizuki", "Uchida", , "uchidamizuki@vivaldi.net", role = c("aut", "cre"))
+    person("Mizuki", "Uchida", , "dev@uchidamizuki.com", role = c("aut", "cre"))
 Description: Provides National Land Numerical Information (Kokudo
     Suuchi Joho) published by the Ministry of Land, Infrastructure,
     Transport and Tourism of Japan. A bundled catalog lists every
