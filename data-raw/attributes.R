@@ -4,6 +4,7 @@
 library(dplyr)
 library(stringr)
 library(tidyr)
+library(fs)
 
 attribute_table_url <- "https://nlftp.mlit.go.jp/ksj/gml/codelist/shape_property_table2.xlsx"
 
@@ -41,7 +42,7 @@ read_attributes <- function() {
 }
 
 read_attribute_table <- function(url) {
-  path <- fs::file_temp(ext = "xlsx")
+  path <- file_temp(ext = "xlsx")
   curl::curl_download(url, path)
   readxl::read_excel(path, sheet = "全データ", skip = 3, col_types = "text") |>
     rlang::set_names(c(
