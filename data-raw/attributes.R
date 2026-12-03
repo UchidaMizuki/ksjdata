@@ -1,6 +1,10 @@
 # Functions that read the attribute table of KSJ into `ksj_attributes`. Used by
 # `data-raw/update.R`.
 
+library(dplyr)
+library(stringr)
+library(tidyr)
+
 attribute_table_url <- "https://nlftp.mlit.go.jp/ksj/gml/codelist/shape_property_table2.xlsx"
 
 read_attributes <- function() {
@@ -11,22 +15,20 @@ read_attributes <- function() {
   report(
     "Layers without a shapefile name pattern (dropped):",
     table |>
-      dplyr::filter(is.na(layer_pattern)) |>
-      dplyr::distinct(dataset_code, feature_name)
+      filter(is.na(layer_pattern)) |>
+      distinct(dataset_code, feature_name)
   )
   table <- table |>
-    dplyr::filter_out(is.na(layer_pattern)) |>
-    dplyr::mutate(year = parse_version_year(version_name))
+    filter_out(is.na(layer_pattern)) |>
+    mutate(year = parse_version_year(version_name))
   report(
     "Versions without a year (their names are not used):",
-    table |>
-      dplyr::filter(is.na(year)) |>
-      dplyr::distinct(dataset_code, version_name)
+    table |> filter(is.na(year)) |> distinct(dataset_code, version_name)
   )
 
   table |>
     name_unique_layers() |>
-    dplyr::select(
+    select(
       dataset_code,
       version_name,
       year,
@@ -61,34 +63,28 @@ read_attribute_table <- function(url) {
 # such as `（小班区画）`, continues the layer above it.
 fill_cells <- function(table) {
   table |>
-    dplyr::mutate(
-      layer_pattern = dplyr::replace_when(
+    mutate(
+      layer_pattern = replace_when(
         layer_pattern,
-        stringr::str_detect(layer_pattern, "^\\s*[（(]") ~ NA
+        str_detect(layer_pattern, "^\\s*[（(]") ~ NA
       )
     ) |>
-    tidyr::fill(dataset_code) |>
-    tidyr::fill(feature_name, version_name, layer_pattern, .by = dataset_code)
+    fill(dataset_code) |>
+    fill(feature_name, version_name, layer_pattern, .by = dataset_code)
 }
 
 # A cell can list several layers, one per line. Text after the file name in
 # the same line (such as `（特別用途地区）`) is not part of the pattern.
 split_patterns <- function(table) {
   table |>
-    dplyr::mutate(
-      layer_pattern = stringr::str_split(layer_pattern, "\\r?\\n")
-    ) |>
-    tidyr::unnest_longer(layer_pattern) |>
-    dplyr::mutate(
-      layer_pattern = layer_pattern |>
-        stringr::str_remove("[（(].*$") |>
-        stringr::str_trim()
-    ) |>
-    dplyr::filter_out(layer_pattern == "")
+    mutate(layer_pattern = str_split(layer_pattern, "\\r?\\n")) |>
+    unnest_longer(layer_pattern) |>
+    mutate(layer_pattern = str_trim(str_remove(layer_pattern, "[（(].*$"))) |>
+    filter_out(layer_pattern == "")
 }
 
 parse_version_year <- function(version_name) {
-  as.integer(stringr::str_match(version_name, "^(\\d{4})年(?:度)?版$")[, 2])
+  as.integer(str_match(version_name, "^(\\d{4})年(?:度)?版$")[, 2])
 }
 
 # A layer gets Japanese names only if its codes and names are unique within
@@ -99,24 +95,19 @@ name_unique_layers <- function(table) {
     !anyDuplicated(attribute_code) && !anyDuplicated(attribute_name)
   }
   table <- table |>
-    dplyr::mutate(
+    mutate(
       unique = unique_layer(attribute_code, attribute_name),
-      .by = dplyr::all_of(keys)
+      .by = all_of(keys)
     )
 
   report(
     "Layers whose codes or names are not unique (names are not used):",
     table |>
-      dplyr::filter_out(unique) |>
-      dplyr::filter(
-        dplyr::n() > 1,
-        .by = c(dplyr::all_of(keys), attribute_name)
-      ) |>
-      dplyr::distinct(dataset_code, layer_pattern, attribute_name)
+      filter_out(unique) |>
+      filter(n() > 1, .by = c(all_of(keys), attribute_name)) |>
+      distinct(dataset_code, layer_pattern, attribute_name)
   )
   table |>
-    dplyr::mutate(
-      attribute_name = dplyr::replace_when(attribute_name, !unique ~ NA)
-    ) |>
-    dplyr::select(!unique)
+    mutate(attribute_name = replace_when(attribute_name, !unique ~ NA)) |>
+    select(!unique)
 }

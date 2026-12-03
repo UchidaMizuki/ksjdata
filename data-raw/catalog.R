@@ -3,6 +3,10 @@
 # `data-raw/update.R`, which writes it to `data-raw/datasets.csv` and
 # `data-raw/catalog.csv`.
 
+library(rvest)
+library(dplyr)
+library(stringr)
+
 index_url <- "https://nlftp.mlit.go.jp/ksj/index.html"
 
 # Prefectures as labeled in the download tables, in the order of their codes
@@ -68,81 +72,75 @@ era_offsets <- c(
 # Index ------------------------------------------------------------------------
 
 read_index <- function(url) {
-  html <- rvest::read_html(url)
+  html <- read_html(url)
   html |>
-    rvest::html_elements("ul.collapsible") |>
+    html_elements("ul.collapsible") |>
     purrr::map(\(category) read_category(category, url)) |>
     purrr::list_rbind() |>
-    dplyr::filter(stringr::str_detect(page_url, "/datalist/")) |>
-    dplyr::distinct(page_url, .keep_all = TRUE)
+    filter(str_detect(page_url, "/datalist/")) |>
+    distinct(page_url, .keep_all = TRUE)
 }
 
 read_category <- function(category, url) {
   links <- category |>
-    rvest::html_elements("li.collection-item") |>
-    purrr::map(\(item) rvest::html_elements(item, "a"))
+    html_elements("li.collection-item") |>
+    purrr::map(\(item) html_elements(item, "a"))
   page_links <- purrr::map(links, \(x) x[[1]])
 
-  tibble::tibble(
+  tibble(
     category_name = category |>
-      rvest::html_element(".collapsible-header p") |>
-      rvest::html_text2() |>
-      stringr::str_remove("arrow_drop_down") |>
-      stringr::str_remove("^\\s*\\d+\\.\\s*") |>
-      stringr::str_squish(),
+      html_element(".collapsible-header p") |>
+      html_text2() |>
+      str_remove("arrow_drop_down") |>
+      str_remove("^\\s*\\d+\\.\\s*") |>
+      str_squish(),
     page_url = page_links |>
-      purrr::map_chr(\(x) rvest::html_attr(x, "href")) |>
-      rvest::url_absolute(url)
+      purrr::map_chr(\(x) html_attr(x, "href")) |>
+      url_absolute(url)
   )
 }
 
 parse_dataset_code <- function(page_url) {
   page_url |>
     fs::path_file() |>
-    stringr::str_remove("^KsjTmplt-") |>
-    stringr::str_remove("\\.html$") |>
-    stringr::str_remove("-\\d{4}$")
+    str_remove("^KsjTmplt-") |>
+    str_remove("\\.html$") |>
+    str_remove("-\\d{4}$")
 }
 
 # Download pages ---------------------------------------------------------------
 
 read_page <- function(url) {
   Sys.sleep(1)
-  html <- rvest::read_html(url)
+  html <- read_html(url)
   # Commented-out markup is not shown on the page, but its text would be read.
-  xml2::xml_remove(rvest::html_elements(html, xpath = "//comment()"))
-  tibble::tibble(
+  xml2::xml_remove(html_elements(html, xpath = "//comment()"))
+  tibble(
     dataset_name = html |>
-      rvest::html_element("title") |>
-      rvest::html_text2() |>
-      stringr::str_remove("^\\s*国土数値情報\\s*\\|") |>
-      stringr::str_squish(),
+      html_element("title") |>
+      html_text2() |>
+      str_remove("^\\s*国土数値情報\\s*\\|") |>
+      str_squish(),
     specification_url = read_specification_url(html, url),
     files = list(read_files(html, url))
   )
 }
 
 read_specification_url <- function(html, url) {
-  href <- rvest::html_attr(
-    rvest::html_elements(html, "a[href*='product_spec']"),
-    "href"
-  )
+  href <- html_attr(html_elements(html, "a[href*='product_spec']"), "href")
   if (length(href) == 0) {
     return(NA_character_)
   }
-  rvest::url_absolute(href[[1]], url)
+  url_absolute(href[[1]], url)
 }
 
 read_files <- function(html, url) {
-  links <- rvest::html_elements(html, "a[onclick*='DownLd']")
+  links <- html_elements(html, "a[onclick*='DownLd']")
   rows <- xml2::xml_find_first(links, "ancestor::tr[1]")
   tables <- xml2::xml_find_first(links, "ancestor::table[1]")
   headers <- purrr::map(tables, read_header)
   cells <- purrr::map(rows, \(row) {
-    stringr::str_squish(rvest::html_text(rvest::html_elements(
-      row,
-      xpath = "./td"
-    )))
+    str_squish(html_text(html_elements(row, xpath = "./td")))
   })
   # The cell of each row under the header `label`, or `NA` without one.
   cell <- function(label) {
@@ -152,51 +150,48 @@ read_files <- function(html, url) {
   }
   # The links call `DownLd()` or `DownLd_new()` with the size, the file name,
   # and the path of the archive.
-  path <- rvest::html_attr(links, "onclick") |>
-    stringr::str_extract_all("'[^']*'") |>
-    purrr::map_chr(\(args) stringr::str_remove_all(args[[3]], "'"))
+  path <- html_attr(links, "onclick") |>
+    str_extract_all("'[^']*'") |>
+    purrr::map_chr(\(args) str_remove_all(args[[3]], "'"))
 
-  tibble::tibble(
+  tibble(
     area_name = cell("地域"),
     datum_name = cell("測地系"),
-    year_name = dplyr::coalesce(cell("年"), cell("年度")),
+    year_name = coalesce(cell("年"), cell("年度")),
     file_size = cell("ファイル容量"),
     file_label = cell("ファイル名"),
-    url = rvest::url_absolute(stringr::str_trim(path), url)
+    url = url_absolute(str_trim(path), url)
   )
 }
 
 read_header <- function(table) {
   table |>
-    rvest::html_elements("th") |>
-    rvest::html_text() |>
-    stringr::str_remove_all("[\\s▲▼]+")
+    html_elements("th") |>
+    html_text() |>
+    str_remove_all("[\\s▲▼]+")
 }
 
 # Parsing ----------------------------------------------------------------------
 
 parse_year <- function(year_name) {
-  western <- as.integer(stringr::str_match(year_name, "^(\\d{4})年")[, 2])
-  era <- stringr::str_match(year_name, "^(明治|大正|昭和|平成|令和)(\\d+|元)年")
+  western <- as.integer(str_match(year_name, "^(\\d{4})年")[, 2])
+  era <- str_match(year_name, "^(明治|大正|昭和|平成|令和)(\\d+|元)年")
   era_year <- era_offsets[era[, 2]] +
-    dplyr::if_else(era[, 3] == "元", 1L, suppressWarnings(as.integer(era[, 3])))
-  dplyr::coalesce(western, unname(era_year))
+    if_else(era[, 3] == "元", 1L, suppressWarnings(as.integer(era[, 3])))
+  coalesce(western, unname(era_year))
 }
 
 parse_prefecture_code <- function(area_name) {
   code <- vctrs::vec_match(area_name, prefecture_names)
-  stringr::str_pad(code, width = 2, pad = "0")
+  str_pad(code, width = 2, pad = "0")
 }
 
 # Sizes are published in MB or KB (with thousands separators); KB are
 # converted to MB with the SI factor of 1000.
 parse_file_size <- function(file_size) {
-  size <- stringr::str_match(
-    stringr::str_remove_all(file_size, ","),
-    "^([0-9.]+)\\s*(MB|KB)$"
-  )
+  size <- str_match(str_remove_all(file_size, ","), "^([0-9.]+)\\s*(MB|KB)$")
   value <- suppressWarnings(as.numeric(size[, 2]))
-  dplyr::if_else(size[, 3] == "KB", value / 1000, value)
+  if_else(size[, 3] == "KB", value / 1000, value)
 }
 
 # Of the rows that list the same URL, keeps the one whose prefecture code is in
@@ -204,20 +199,16 @@ parse_file_size <- function(file_size) {
 # under both 東北地方 and 青森.
 keep_one_row <- function(files) {
   files |>
-    dplyr::mutate(
+    mutate(
       consistent = !is.na(prefecture_code) &
-        stringr::str_detect(
+        str_detect(
           file_name,
-          stringr::str_c(
-            "_",
-            dplyr::replace_values(prefecture_code, NA ~ ""),
-            "[_.-]"
-          )
+          str_c("_", replace_values(prefecture_code, NA ~ ""), "[_.-]")
         )
     ) |>
-    dplyr::filter(consistent | !any(consistent), .by = c(dataset_code, url)) |>
-    dplyr::distinct(dataset_code, url, .keep_all = TRUE) |>
-    dplyr::select(!consistent)
+    filter(consistent | !any(consistent), .by = c(dataset_code, url)) |>
+    distinct(dataset_code, url, .keep_all = TRUE) |>
+    select(!consistent)
 }
 
 
@@ -228,7 +219,7 @@ keep_one_row <- function(files) {
 # values parsed from them.
 read_catalog <- function() {
   pages <- read_index(index_url) |>
-    dplyr::mutate(
+    mutate(
       dataset_code = parse_dataset_code(page_url),
       page = purrr::map(page_url, read_page, .progress = TRUE)
     ) |>
@@ -236,15 +227,13 @@ read_catalog <- function() {
 
   report(
     "Pages without download links:",
-    pages |>
-      dplyr::filter(purrr::map_int(files, nrow) == 0) |>
-      dplyr::select(dataset_code)
+    pages |> filter(purrr::map_int(files, nrow) == 0) |> select(dataset_code)
   )
 
   files <- pages |>
-    dplyr::select(dataset_code, files) |>
+    select(dataset_code, files) |>
     tidyr::unnest(files) |>
-    dplyr::mutate(
+    mutate(
       file_name = fs::path_file(url),
       year = parse_year(year_name),
       prefecture_code = parse_prefecture_code(area_name),
@@ -259,7 +248,7 @@ read_catalog <- function() {
 
   list(
     datasets = pages |>
-      dplyr::select(
+      select(
         dataset_code,
         dataset_name,
         category_name,
@@ -268,7 +257,7 @@ read_catalog <- function() {
       ),
     files = files |>
       keep_one_row() |>
-      dplyr::select(
+      select(
         dataset_code,
         year,
         year_name,
@@ -286,22 +275,20 @@ report_files <- function(files) {
   report(
     "Files whose label differs from their URL (the URL is used):",
     files |>
-      dplyr::filter(file_label != file_name) |>
-      dplyr::select(dataset_code, file_label, url)
+      filter(file_label != file_name) |>
+      select(dataset_code, file_label, url)
   )
   report(
-    stringr::str_c(
+    str_c(
       "Files listed more than once (the row whose prefecture is in the file ",
       "name is kept, or else the first one):"
     ),
     files |>
-      dplyr::filter(dplyr::n() > 1, .by = c(dataset_code, url)) |>
-      dplyr::select(dataset_code, area_name, year_name, file_name)
+      filter(n() > 1, .by = c(dataset_code, url)) |>
+      select(dataset_code, area_name, year_name, file_name)
   )
   report(
     "Sizes that could not be parsed (kept as NA):",
-    files |>
-      dplyr::filter(is.na(file_size)) |>
-      dplyr::select(dataset_code, file_name)
+    files |> filter(is.na(file_size)) |> select(dataset_code, file_name)
   )
 }
