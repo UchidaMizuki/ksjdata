@@ -625,10 +625,10 @@ duckdb spatial before switching.
   [`usethis::use_github_action()`](https://usethis.r-lib.org/reference/use_github_action.html)
   and the examples of `posit-dev/setup-air`.
 - `Suggests`: packages used only inside the pipelines (`curl`, `purrr`,
-  `tarchetypes`, `zip`), by `ksj_available_impl()` (`readr`), in
-  examples (`dplyr`), and in tests (`testthat`, `withr`). The scripts in
-  `data-raw/` also use `rvest`, `readxl`, `tidyr`, `devtools`, and
-  `usethis`.
+  `readr`, `tarchetypes`, `zip`), by `ksj_available_impl()` and
+  `ksj_attributes_impl()` (`readr`), in examples (`dplyr`), and in tests
+  (`testthat`, `withr`). The scripts in `data-raw/` also use `rvest`,
+  `readxl`, `tidyr`, `devtools`, and `usethis`.
 - Code uses tidyverse and r-lib packages rather than their base
   equivalents: `stringr` for strings and regular expressions (`str_c()`
   rather than [`paste0()`](https://rdrr.io/r/base/paste.html)), `fs` for
