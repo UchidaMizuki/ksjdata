@@ -3,17 +3,20 @@
 # the root of the package, by `data-raw/update.R` or alone after changing the
 # pipelines, `ksj_attributes_impl()`, or `ksj_available_impl()`.
 
+library(fs)
+library(readr)
+
 devtools::load_all()
 source("data-raw/report.R")
 
 ksj_attributes <- ksj_attributes_impl()
-files <- readr::read_csv(
+files <- read_csv(
   "data-raw/catalog.csv",
-  col_types = readr::cols(.default = "c")
+  col_types = cols(.default = "c")
 )
-datasets <- readr::read_csv(
+datasets <- read_csv(
   "data-raw/datasets.csv",
-  col_types = readr::cols(.default = "c")
+  col_types = cols(.default = "c")
 )
 
 # Pipelines --------------------------------------------------------------------
@@ -35,15 +38,15 @@ pipeline_script <- function(code) {
   )
 }
 for (code in codes) {
-  dir <- fs::dir_create(fs::path("inst/tarchives", code))
-  writeLines(pipeline_script(code), fs::path(dir, "_targets.R"))
+  dir <- dir_create(path("inst/tarchives", code))
+  write_lines(pipeline_script(code), path(dir, "_targets.R"))
 }
 
 report(
   "Pipelines of datasets that are no longer supported (delete them):",
   tibble(
     pipeline = setdiff(
-      fs::path_file(fs::dir_ls("inst/tarchives", type = "directory")),
+      path_file(dir_ls("inst/tarchives", type = "directory")),
       c(codes, "R")
     )
   )
@@ -51,14 +54,14 @@ report(
 report(
   "Datasets without a pipeline:",
   datasets |>
-    filter(!str_to_lower(dataset_code) %in% codes) |>
+    filter_out(str_to_lower(dataset_code) %in% codes) |>
     select(dataset_code, dataset_name)
 )
 report(
   "Datasets of the attribute table not in the catalog:",
   ksj_attributes |>
-    filter(
-      !ksj_dataset_key(dataset_code) %in% ksj_dataset_key(files$dataset_code)
+    filter_out(
+      ksj_dataset_key(dataset_code) %in% ksj_dataset_key(files$dataset_code)
     ) |>
     distinct(dataset_code, feature_name)
 )

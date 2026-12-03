@@ -6,6 +6,10 @@
 library(rvest)
 library(dplyr)
 library(stringr)
+library(purrr)
+library(fs)
+library(tidyr)
+library(xml2)
 
 index_url <- "https://nlftp.mlit.go.jp/ksj/index.html"
 
@@ -75,8 +79,8 @@ read_index <- function(url) {
   html <- read_html(url)
   html |>
     html_elements("ul.collapsible") |>
-    purrr::map(\(category) read_category(category, url)) |>
-    purrr::list_rbind() |>
+    map(\(category) read_category(category, url)) |>
+    list_rbind() |>
     filter(str_detect(page_url, "/datalist/")) |>
     distinct(page_url, .keep_all = TRUE)
 }
@@ -84,8 +88,8 @@ read_index <- function(url) {
 read_category <- function(category, url) {
   links <- category |>
     html_elements("li.collection-item") |>
-    purrr::map(\(item) html_elements(item, "a"))
-  page_links <- purrr::map(links, \(x) x[[1]])
+    map(\(item) html_elements(item, "a"))
+  page_links <- map(links, \(x) x[[1]])
 
   tibble(
     category_name = category |>
@@ -95,14 +99,14 @@ read_category <- function(category, url) {
       str_remove("^\\s*\\d+\\.\\s*") |>
       str_squish(),
     page_url = page_links |>
-      purrr::map_chr(\(x) html_attr(x, "href")) |>
+      map_chr(\(x) html_attr(x, "href")) |>
       url_absolute(url)
   )
 }
 
 parse_dataset_code <- function(page_url) {
   page_url |>
-    basename() |>
+    path_file() |>
     str_remove("^KsjTmplt-") |>
     str_remove("\\.html$") |>
     str_remove("-\\d{4}$")
@@ -114,7 +118,7 @@ read_page <- function(url) {
   Sys.sleep(1)
   html <- read_html(url)
   # Commented-out markup is not shown on the page, but its text would be read.
-  xml2::xml_remove(html_elements(html, xpath = "//comment()"))
+  xml_remove(html_elements(html, xpath = "//comment()"))
   tibble(
     dataset_name = html |>
       html_element("title") |>
@@ -136,15 +140,15 @@ read_specification_url <- function(html, url) {
 
 read_files <- function(html, url) {
   links <- html_elements(html, "a[onclick*='DownLd']")
-  rows <- xml2::xml_find_first(links, "ancestor::tr[1]")
-  tables <- xml2::xml_find_first(links, "ancestor::table[1]")
-  headers <- purrr::map(tables, read_header)
-  cells <- purrr::map(rows, \(row) {
+  rows <- xml_find_first(links, "ancestor::tr[1]")
+  tables <- xml_find_first(links, "ancestor::table[1]")
+  headers <- map(tables, read_header)
+  cells <- map(rows, \(row) {
     str_squish(html_text(html_elements(row, xpath = "./td")))
   })
   # The cell of each row under the header `label`, or `NA` without one.
   cell <- function(label) {
-    purrr::map2_chr(headers, cells, \(header, row) {
+    map2_chr(headers, cells, \(header, row) {
       row[vctrs::vec_match(label, header)]
     })
   }
@@ -152,7 +156,7 @@ read_files <- function(html, url) {
   # and the path of the archive.
   path <- html_attr(links, "onclick") |>
     str_extract_all("'[^']*'") |>
-    purrr::map_chr(\(args) str_remove_all(args[[3]], "'"))
+    map_chr(\(args) str_remove_all(args[[3]], "'"))
 
   tibble(
     area_name = cell("地域"),
@@ -183,7 +187,7 @@ parse_year <- function(year_name) {
 
 parse_prefecture_code <- function(area_name) {
   code <- vctrs::vec_match(area_name, prefecture_names)
-  if_else(is.na(code), NA_character_, sprintf("%02d", code))
+  str_pad(code, width = 2, pad = "0")
 }
 
 # Sizes are published in MB or KB (with thousands separators); KB are
@@ -203,7 +207,7 @@ keep_one_row <- function(files) {
       consistent = !is.na(prefecture_code) &
         str_detect(
           file_name,
-          str_c("_", tidyr::replace_na(prefecture_code, ""), "[_.-]")
+          str_c("_", replace_values(prefecture_code, NA ~ ""), "[_.-]")
         )
     ) |>
     filter(consistent | !any(consistent), .by = c(dataset_code, url)) |>
@@ -221,20 +225,20 @@ read_catalog <- function() {
   pages <- read_index(index_url) |>
     mutate(
       dataset_code = parse_dataset_code(page_url),
-      page = purrr::map(page_url, read_page, .progress = TRUE)
+      page = map(page_url, read_page, .progress = TRUE)
     ) |>
-    tidyr::unnest(page)
+    unnest(page)
 
   report(
     "Pages without download links:",
-    pages |> filter(purrr::map_int(files, nrow) == 0) |> select(dataset_code)
+    pages |> filter(map_int(files, nrow) == 0) |> select(dataset_code)
   )
 
   files <- pages |>
     select(dataset_code, files) |>
-    tidyr::unnest(files) |>
+    unnest(files) |>
     mutate(
-      file_name = basename(url),
+      file_name = path_file(url),
       year = parse_year(year_name),
       prefecture_code = parse_prefecture_code(area_name),
       file_size = parse_file_size(file_size)

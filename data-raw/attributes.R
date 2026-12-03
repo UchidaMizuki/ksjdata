@@ -4,6 +4,7 @@
 library(dplyr)
 library(stringr)
 library(tidyr)
+library(fs)
 
 attribute_table_url <- "https://nlftp.mlit.go.jp/ksj/gml/codelist/shape_property_table2.xlsx"
 
@@ -19,7 +20,7 @@ read_attributes <- function() {
       distinct(dataset_code, feature_name)
   )
   table <- table |>
-    filter(!is.na(layer_pattern)) |>
+    filter_out(is.na(layer_pattern)) |>
     mutate(year = parse_version_year(version_name))
   report(
     "Versions without a year (their names are not used):",
@@ -41,7 +42,7 @@ read_attributes <- function() {
 }
 
 read_attribute_table <- function(url) {
-  path <- tempfile(fileext = ".xlsx")
+  path <- file_temp(ext = "xlsx")
   curl::curl_download(url, path)
   readxl::read_excel(path, sheet = "全データ", skip = 3, col_types = "text") |>
     rlang::set_names(c(
@@ -64,10 +65,9 @@ read_attribute_table <- function(url) {
 fill_cells <- function(table) {
   table |>
     mutate(
-      layer_pattern = if_else(
-        str_detect(layer_pattern, "^\\s*[（(]"),
-        NA_character_,
-        layer_pattern
+      layer_pattern = replace_when(
+        layer_pattern,
+        str_detect(layer_pattern, "^\\s*[（(]") ~ NA
       )
     ) |>
     fill(dataset_code) |>
@@ -81,7 +81,7 @@ split_patterns <- function(table) {
     mutate(layer_pattern = str_split(layer_pattern, "\\r?\\n")) |>
     unnest_longer(layer_pattern) |>
     mutate(layer_pattern = str_trim(str_remove(layer_pattern, "[（(].*$"))) |>
-    filter(is.na(layer_pattern) | nzchar(layer_pattern))
+    filter_out(layer_pattern == "")
 }
 
 parse_version_year <- function(version_name) {
@@ -104,11 +104,11 @@ name_unique_layers <- function(table) {
   report(
     "Layers whose codes or names are not unique (names are not used):",
     table |>
-      filter(!unique) |>
+      filter_out(unique) |>
       filter(n() > 1, .by = c(all_of(keys), attribute_name)) |>
       distinct(dataset_code, layer_pattern, attribute_name)
   )
   table |>
-    mutate(attribute_name = if_else(unique, attribute_name, NA_character_)) |>
+    mutate(attribute_name = replace_when(attribute_name, !unique ~ NA)) |>
     select(!unique)
 }
