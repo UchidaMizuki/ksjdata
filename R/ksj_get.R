@@ -185,7 +185,7 @@ ksj_layer_regex <- function(pattern) {
     stringr::str_escape() |>
     stringr::str_replace_all(
       stringr::str_flatten(names(placeholders), "|"),
-      \(x) unname(placeholders[x])
+      \(placeholder) unname(placeholders[placeholder])
     )
   stringr::str_c("^", regex, "$")
 }
@@ -227,7 +227,7 @@ ksj_select_layer <- function(layers, file, layer, call = rlang::caller_env()) {
     )
   }
 
-  selected <- layer_names[map_lgl(labels, \(x) layer %in% x)]
+  selected <- layer_names[map_lgl(labels, \(choices) layer %in% choices)]
   if (length(selected) != 1) {
     problem <- if (length(selected) == 0) {
       "{.file {file$file_name}} has no layer {.val {layer}}."

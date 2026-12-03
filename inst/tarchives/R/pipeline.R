@@ -160,7 +160,7 @@ ksj_read_layer <- function(path) {
   if (stringr::str_to_lower(fs::path_ext(path)) == "shp") {
     encoding <- ksj_shapefile_encoding(path)
     if (!is.na(encoding)) {
-      options <- paste0("ENCODING=", encoding)
+      options <- stringr::str_c("ENCODING=", encoding)
     }
   }
   sf::read_sf(path, options = options)

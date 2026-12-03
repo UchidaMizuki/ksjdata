@@ -96,7 +96,7 @@ test_that("every pipeline has one target per file of its dataset", {
       stringr::str_to_lower(ksj_available$dataset_code) == pipeline,
     ]
     targets <- unlist(helpers$ksj_pipeline(pipeline))
-    names <- map_chr(targets, \(x) x$settings$name)
+    names <- map_chr(targets, \(target) target$settings$name)
     expect_setequal(names, ksj_target_name(files$file_name))
     expect_length(names, nrow(files))
   }
@@ -106,7 +106,7 @@ test_that("every pipeline script differs only in its code", {
   for (pipeline in tarchives::tar_archive_pipelines("ksjdata")) {
     script <- tarchives::tar_archive_script("ksjdata", pipeline)
     expect_equal(
-      readLines(script),
+      readr::read_lines(script),
       c(
         "library(targets)",
         "",
@@ -164,8 +164,8 @@ test_that("ksj_shapefile_encoding() reads Shift_JIS as CP932", {
   helpers <- pipeline_helpers()
   dir <- withr::local_tempdir()
   shp <- fs::path(dir, c("a.shp", "b.shp", "c.shp"))
-  writeLines("SJIS", fs::path(dir, "a.cpg"))
-  writeLines("UTF-8", fs::path(dir, "b.cpg"))
+  readr::write_lines("SJIS", fs::path(dir, "a.cpg"))
+  readr::write_lines("UTF-8", fs::path(dir, "b.cpg"))
 
   expect_equal(helpers$ksj_shapefile_encoding(shp[[1]]), "CP932")
   expect_equal(helpers$ksj_shapefile_encoding(shp[[2]]), NA_character_)

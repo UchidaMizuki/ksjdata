@@ -64,7 +64,7 @@ ksj_available_impl <- function(dir = "data-raw") {
   ]
 
   ksj_check_files(files)
-  tibble(
+  tibble::tibble(
     files["dataset_code"],
     dataset[c("dataset_name", "category_name")],
     files[c(
