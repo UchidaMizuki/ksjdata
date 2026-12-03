@@ -96,7 +96,7 @@ test_that("every pipeline has one target per file of its dataset", {
       stringr::str_to_lower(ksj_available$dataset_code) == pipeline,
     ]
     targets <- unlist(helpers$ksj_pipeline(pipeline))
-    names <- map_chr(targets, \(target) target$settings$name)
+    names <- map_chr(targets, \(x) x$settings$name)
     expect_setequal(names, ksj_target_name(files$file_name))
     expect_length(names, nrow(files))
   }
