@@ -89,7 +89,7 @@
 <ul><li>Follow the tidyverse style guide</li>
 <li>Always run <code>air format .</code> after generating code.</li>
 <li>Use the base pipe operator (<code>|&gt;</code>), not the magrittr pipe (<code>%&gt;%</code>).</li>
-<li>Use <code>\() ...</code> for single-line anonymous functions. For all other cases, use <code>function() {...}</code>.</li>
+<li>Use <code>\() ...</code> for single-line anonymous functions. Anonymous functions passed to <code><a href="https://purrr.tidyverse.org/reference/map.html" class="external-link">purrr::map()</a></code> and similar may also use <code>\(arg) {...}</code> when they span several lines. For all other cases, use <code>function() {...}</code>.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="test-style">Test style<a class="anchor" aria-label="anchor" href="#test-style"></a></h3>
