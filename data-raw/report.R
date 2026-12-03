@@ -1,8 +1,5 @@
 # Reports of the scripts in `data-raw/`.
 
-library(dplyr)
-library(stringr)
-
 report <- function(message, rows) {
   if (nrow(rows) > 0) {
     message(message)
@@ -21,20 +18,20 @@ report_changes <- function(name, new, keys) {
   load(path, envir = env)
   # Numbers are compared without their classes (such as `fs_bytes`).
   plain <- function(data) {
-    mutate(data, across(where(is.numeric), as.numeric))
+    dplyr::mutate(data, dplyr::across(dplyr::where(is.numeric), as.numeric))
   }
   old <- plain(env[[name]])
   new <- plain(new)
-  changes <- bind_rows(
-    added = anti_join(new, old, by = keys),
-    removed = anti_join(old, new, by = keys),
+  changes <- dplyr::bind_rows(
+    added = dplyr::anti_join(new, old, by = keys),
+    removed = dplyr::anti_join(old, new, by = keys),
     changed = new |>
-      semi_join(old, by = keys) |>
-      anti_join(old, by = names(new)),
+      dplyr::semi_join(old, by = keys) |>
+      dplyr::anti_join(old, by = names(new)),
     .id = "change"
   )
   report(
-    str_c("Changes of `", name, "`:"),
-    count(changes, dataset_code, change)
+    stringr::str_c("Changes of `", name, "`:"),
+    dplyr::count(changes, dataset_code, change)
   )
 }

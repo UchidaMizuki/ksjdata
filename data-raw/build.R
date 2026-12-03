@@ -23,7 +23,7 @@ codes <- files$dataset_code[
   ksj_dataset_key(files$dataset_code) %in%
     ksj_dataset_key(ksj_attributes$dataset_code)
 ]
-codes <- sort(unique(str_to_lower(codes)))
+codes <- sort(unique(stringr::str_to_lower(codes)))
 
 pipeline_script <- function(code) {
   c(
@@ -31,17 +31,17 @@ pipeline_script <- function(code) {
     "",
     "tarchives::tar_source_archive(\"ksjdata\")",
     "",
-    str_c("ksj_pipeline(\"", code, "\")")
+    stringr::str_c("ksj_pipeline(\"", code, "\")")
   )
 }
 for (code in codes) {
   dir <- fs::dir_create(fs::path("inst/tarchives", code))
-  writeLines(pipeline_script(code), fs::path(dir, "_targets.R"))
+  readr::write_lines(pipeline_script(code), fs::path(dir, "_targets.R"))
 }
 
 report(
   "Pipelines of datasets that are no longer supported (delete them):",
-  tibble(
+  tibble::tibble(
     pipeline = setdiff(
       fs::path_file(fs::dir_ls("inst/tarchives", type = "directory")),
       c(codes, "R")
@@ -51,16 +51,16 @@ report(
 report(
   "Datasets without a pipeline:",
   datasets |>
-    filter(!str_to_lower(dataset_code) %in% codes) |>
-    select(dataset_code, dataset_name)
+    dplyr::filter_out(stringr::str_to_lower(dataset_code) %in% codes) |>
+    dplyr::select(dataset_code, dataset_name)
 )
 report(
   "Datasets of the attribute table not in the catalog:",
   ksj_attributes |>
-    filter(
-      !ksj_dataset_key(dataset_code) %in% ksj_dataset_key(files$dataset_code)
+    dplyr::filter_out(
+      ksj_dataset_key(dataset_code) %in% ksj_dataset_key(files$dataset_code)
     ) |>
-    distinct(dataset_code, feature_name)
+    dplyr::distinct(dataset_code, feature_name)
 )
 
 # Data -------------------------------------------------------------------------
