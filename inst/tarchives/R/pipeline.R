@@ -160,7 +160,7 @@ ksj_read_layer <- function(path) {
   if (stringr::str_to_lower(fs::path_ext(path)) == "shp") {
     encoding <- ksj_shapefile_encoding(path)
     if (!is.na(encoding)) {
-      options <- paste0("ENCODING=", encoding)
+      options <- stringr::str_c("ENCODING=", encoding)
     }
   }
   sf::read_sf(path, options = options)
@@ -177,11 +177,9 @@ ksj_shapefile_encoding <- function(path) {
     utf8 <- ksj_encoding_folder(path) %in% "UTF-8"
     return(if (utf8) "UTF-8" else "CP932")
   }
-  declared <- stringr::str_to_upper(stringr::str_trim(readLines(
-    cpg[[1]],
-    n = 1,
-    warn = FALSE
-  )))
+  declared <- readr::read_lines(cpg[[1]], n_max = 1) |>
+    stringr::str_trim() |>
+    stringr::str_to_upper()
   shift_jis <- c("SJIS", "SHIFT_JIS", "SHIFT-JIS", "CP932", "932")
   if (isTRUE(declared %in% shift_jis)) "CP932" else NA_character_
 }
