@@ -81,7 +81,7 @@ read_category <- function(category, url) {
   links <- category |>
     rvest::html_elements("li.collection-item") |>
     purrr::map(\(item) rvest::html_elements(item, "a"))
-  page_links <- purrr::map(links, \(item_links) item_links[[1]])
+  page_links <- purrr::map(links, \(x) x[[1]])
 
   tibble::tibble(
     category_name = category |>
@@ -91,7 +91,7 @@ read_category <- function(category, url) {
       stringr::str_remove("^\\s*\\d+\\.\\s*") |>
       stringr::str_squish(),
     page_url = page_links |>
-      purrr::map_chr(\(link) rvest::html_attr(link, "href")) |>
+      purrr::map_chr(\(x) rvest::html_attr(x, "href")) |>
       rvest::url_absolute(url)
   )
 }
