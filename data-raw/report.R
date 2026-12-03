@@ -2,6 +2,7 @@
 
 library(dplyr)
 library(stringr)
+library(fs)
 
 report <- function(message, rows) {
   if (nrow(rows) > 0) {
@@ -13,8 +14,8 @@ report <- function(message, rows) {
 # Rows of a data object added, removed, or changed since the saved one,
 # counted by dataset.
 report_changes <- function(name, new, keys) {
-  path <- fs::path("data", name, ext = "rda")
-  if (!fs::file_exists(path)) {
+  path <- path("data", name, ext = "rda")
+  if (!file_exists(path)) {
     return(invisible())
   }
   env <- new.env()

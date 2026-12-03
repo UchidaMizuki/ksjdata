@@ -2,8 +2,11 @@
 # source("tests/testthat/fixtures/make-fixtures.R")
 
 library(sf)
+library(fs)
+library(readr)
+library(stringr)
 
-fixtures <- fs::path("tests", "testthat", "fixtures")
+fixtures <- path("tests", "testthat", "fixtures")
 
 square <- function(x, y) {
   st_polygon(list(rbind(
@@ -16,16 +19,16 @@ square <- function(x, y) {
 }
 
 write_archive <- function(zipfile, write) {
-  dir <- fs::dir_create(fs::file_temp())
+  dir <- dir_create(file_temp())
   write(dir)
-  zipfile <- fs::path_abs(zipfile)
-  fs::file_delete(zipfile[fs::file_exists(zipfile)])
-  zip::zip(zipfile, files = fs::path_file(fs::dir_ls(dir)), root = dir)
+  zipfile <- path_abs(zipfile)
+  file_delete(zipfile[file_exists(zipfile)])
+  zip::zip(zipfile, files = path_file(dir_ls(dir)), root = dir)
 }
 
 # An archive with GeoJSON and shapefiles, like N03 since 2017. The GeoJSON
 # holds other names and values, so that a test can tell which one was read.
-write_archive(fs::path(fixtures, "geojson-and-shapefile.zip"), function(dir) {
+write_archive(path(fixtures, "geojson-and-shapefile.zip"), function(dir) {
   shapefile <- st_sf(
     N03_001 = "東京都",
     N03_007 = "13101",
@@ -33,30 +36,30 @@ write_archive(fs::path(fixtures, "geojson-and-shapefile.zip"), function(dir) {
   )
   write_sf(
     shapefile,
-    fs::path(dir, "N03-20250101_13.shp"),
+    path(dir, "N03-20250101_13.shp"),
     layer_options = "ENCODING=UTF-8"
   )
   geojson <- st_sf(
     "都道府県名" = "geojson",
     geometry = st_sfc(square(139, 35), crs = 4326)
   )
-  write_sf(geojson, fs::path(dir, "N03-20250101_13.geojson"))
-  readr::write_lines("<gml/>", fs::path(dir, "N03-20250101_13.xml"))
+  write_sf(geojson, path(dir, "N03-20250101_13.geojson"))
+  write_lines("<gml/>", path(dir, "N03-20250101_13.xml"))
 })
 
 # An archive with GeoJSON only.
-write_archive(fs::path(fixtures, "geojson.zip"), function(dir) {
+write_archive(path(fixtures, "geojson.zip"), function(dir) {
   geojson <- st_sf(
     N03_001 = "東京都",
     N03_007 = "13101",
     geometry = st_sfc(square(139, 35), crs = 6668)
   )
-  write_sf(geojson, fs::path(dir, "N03-20250101_13.geojson"))
+  write_sf(geojson, path(dir, "N03-20250101_13.geojson"))
 })
 
 # An archive with two shapefiles in Shift_JIS without `.cpg` files, like S05-d
 # before 2016. Counts include a published zero and a blank cell.
-write_archive(fs::path(fixtures, "shapefile.zip"), function(dir) {
+write_archive(path(fixtures, "shapefile.zip"), function(dir) {
   cargo <- st_sf(
     S05d_001 = c("北海道", "沖縄"),
     S05d_002 = c(0, NA),
@@ -68,59 +71,59 @@ write_archive(fs::path(fixtures, "shapefile.zip"), function(dir) {
   )
   write_sf(
     cargo,
-    fs::path(dir, "S05-d-10-g_CargoRegionFlow.shp"),
+    path(dir, "S05-d-10-g_CargoRegionFlow.shp"),
     layer_options = "ENCODING=CP932"
   )
   write_sf(
     passenger,
-    fs::path(dir, "S05-d-10-g_PassengerRegionFlow.shp"),
+    path(dir, "S05-d-10-g_PassengerRegionFlow.shp"),
     layer_options = "ENCODING=CP932"
   )
-  fs::file_delete(fs::dir_ls(dir, glob = "*.cpg"))
-  readr::write_lines("<gml/>", fs::path(dir, "S05-d-10-g.xml"))
+  file_delete(dir_ls(dir, glob = "*.cpg"))
+  write_lines("<gml/>", path(dir, "S05-d-10-g.xml"))
 })
 
 # An archive with GML only.
-write_archive(fs::path(fixtures, "gml.zip"), function(dir) {
-  readr::write_lines("<gml/>", fs::path(dir, "N03-20250101_13.xml"))
+write_archive(path(fixtures, "gml.zip"), function(dir) {
+  write_lines("<gml/>", path(dir, "N03-20250101_13.xml"))
 })
 
 # An archive with the same shapefile in a folder `Shift-JIS` and in a folder
 # `UTF-8`, without `.cpg` files, like N02 since 2021. The copies hold other
 # values, so that a test can tell which one was read.
-write_archive(fs::path(fixtures, "encoding-folders.zip"), function(dir) {
+write_archive(path(fixtures, "encoding-folders.zip"), function(dir) {
   for (encoding in c("Shift-JIS", "UTF-8")) {
-    fs::dir_create(fs::path(dir, "N02-25_GML", encoding))
+    dir_create(path(dir, "N02-25_GML", encoding))
     station <- st_sf(
       N02_005 = if (encoding == "UTF-8") "東京" else "品川",
       geometry = st_sfc(st_point(c(139.77, 35.68)), crs = 6668)
     )
     write_sf(
       station,
-      fs::path(dir, "N02-25_GML", encoding, "N02-25_Station.shp"),
-      layer_options = stringr::str_c(
+      path(dir, "N02-25_GML", encoding, "N02-25_Station.shp"),
+      layer_options = str_c(
         "ENCODING=",
         if (encoding == "UTF-8") "UTF-8" else "CP932"
       )
     )
   }
-  fs::file_delete(fs::dir_ls(dir, glob = "*.cpg", recurse = TRUE))
+  file_delete(dir_ls(dir, glob = "*.cpg", recurse = TRUE))
 })
 
 # An archive of archives, one per prefecture, like the national files of P05
 # and P11 since 2022.
-write_archive(fs::path(fixtures, "nested.zip"), function(dir) {
+write_archive(path(fixtures, "nested.zip"), function(dir) {
   for (code in c("01", "13")) {
     write_archive(
-      fs::path(dir, stringr::str_c("P05-22_", code, "_GML.zip")),
+      path(dir, str_c("P05-22_", code, "_GML.zip")),
       function(inner) {
         office <- st_sf(
-          P05_001 = stringr::str_c(code, "101"),
+          P05_001 = str_c(code, "101"),
           geometry = st_sfc(st_point(c(139, 35)), crs = 6668)
         )
         write_sf(
           office,
-          fs::path(inner, stringr::str_c("P05-22_", code, ".shp")),
+          path(inner, str_c("P05-22_", code, ".shp")),
           layer_options = "ENCODING=UTF-8"
         )
       }

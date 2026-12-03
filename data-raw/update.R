@@ -8,14 +8,16 @@
 # 3. runs `data-raw/build.R`, which builds the pipelines and the data objects
 #    from them, offline.
 
+library(readr)
+
 source("data-raw/report.R")
 source("data-raw/attributes.R")
 source("data-raw/catalog.R")
 
-readr::write_csv(read_attributes(), "data-raw/attributes.csv", na = "")
+write_csv(read_attributes(), "data-raw/attributes.csv", na = "")
 
 catalog <- read_catalog()
-readr::write_csv(catalog$datasets, "data-raw/datasets.csv", na = "")
-readr::write_csv(catalog$files, "data-raw/catalog.csv", na = "")
+write_csv(catalog$datasets, "data-raw/datasets.csv", na = "")
+write_csv(catalog$files, "data-raw/catalog.csv", na = "")
 
 source("data-raw/build.R")
